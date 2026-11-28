@@ -16,11 +16,11 @@ Abra esta pasta no terminal — a pasta que contém `docker-compose.yml` — e e
 docker compose up --build -d
 ```
 
-Na primeira execução, o Docker cria o MySQL, instala as dependências do frontend e inicia os serviços. Depois, acesse:
+Na primeira execução, o Docker cria o MySQL, instala as dependências da API e do frontend e inicia os serviços. Depois, acesse:
 
 - Aplicação: [http://localhost:8080](http://localhost:8080)
-- API: [http://localhost:3001](http://localhost:3001)
-- Verificação da API e do banco: [http://localhost:3001/health](http://localhost:3001/health)
+- Verificação da API e da conexão com o banco: [http://localhost:3001/health](http://localhost:3001/health)
+- As rotas da API usam o prefixo `/api` (por exemplo, `POST /api/auth/login`); a raiz `http://localhost:3001/` não é uma página e retorna 404.
 
 Para acompanhar os serviços e os logs:
 
@@ -39,6 +39,22 @@ O banco fica salvo no volume `unipay_mysql_data`. Os arquivos de inicialização
 
 > **Atenção:** `docker compose down -v` apaga o volume do MySQL e todos os dados locais. Use esse comando somente se quiser recriar um banco de teste descartável.
 
+Se o volume já existir e estiver faltando alguma conta ou dado de demonstração, o MySQL não executa o seed automaticamente outra vez. Para inserir dados iniciais ausentes sem apagar os dados atuais, execute na raiz do projeto.
+
+No macOS, Linux, WSL ou Git Bash:
+
+```sh
+docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < unipay-backend/db/init/02-seed.sql
+```
+
+No Windows PowerShell:
+
+```powershell
+Get-Content -Raw .\unipay-backend\db\init\02-seed.sql | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+```
+
+O seed usa inserções que ignoram registros existentes e não redefine os dados ou saldos das contas já cadastradas; pode acrescentar registros de demonstração que ainda não existirem.
+
 ## Contas de teste
 
 Em um banco criado do zero, as contas abaixo são inseridas pelo seed:
@@ -52,7 +68,7 @@ O destinatário já tem uma chave Pix igual ao e-mail. Os testes de Pix usam ess
 
 ## Executar os testes Selenium
 
-Inicie o Docker Compose antes de rodar os testes, pois os scripts acessam `http://localhost:8080`. O Chrome abre em modo visível. O Selenium Manager tenta obter o driver compatível com o Chrome automaticamente; na primeira execução, o computador pode precisar de acesso à internet.
+Inicie o Docker Compose antes de rodar os testes, pois os scripts acessam `http://localhost:8080`. O Chrome abre em modo visível. A instalação inicial dos pacotes Python precisa de acesso à internet. O Selenium Manager tenta obter o driver compatível com o Chrome automaticamente; na primeira execução, o computador também pode precisar de acesso à internet para baixar o driver.
 
 No Windows PowerShell:
 
@@ -75,7 +91,15 @@ cd ../..
 python -m pytest -s -vv
 ```
 
-O `pytest.ini` na raiz configura a descoberta dos 11 arquivos numerados em `unipay-frontend/teste/pages/login-page/`. Para executar um caso isolado, use o caminho a partir da raiz, por exemplo:
+O `pytest.ini` na raiz configura a descoberta dos 11 arquivos numerados em `unipay-frontend/teste/pages/login-page/`. Para executar um caso isolado a partir da raiz do projeto:
+
+No Windows PowerShell:
+
+```powershell
+.\unipay-frontend\teste\.venv\Scripts\python.exe -m pytest -s -vv unipay-frontend\teste\pages\login-page\10detalhes_transacao_pix.py
+```
+
+No macOS ou Linux, com o ambiente virtual ativado:
 
 ```sh
 python -m pytest -s -vv unipay-frontend/teste/pages/login-page/10detalhes_transacao_pix.py
